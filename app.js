@@ -2,7 +2,7 @@ import { avatar, shrink, toData, COUNT } from './icons.js';
 import { money, parseMoney, split, view as rawView, calc, normPhone, showPhone, isPhone } from './calc.js';
 
 const $ = document.getElementById('app'), T = document.getElementById('toast');
-const S = { user: undefined, trips: null, meta: {}, mode: 'reg', a: { name: '', phone: '', pin: '' }, err: '', busy: false, newTrip: '', q: '', qName: '', found: undefined, form: null, install: null, pf: null, ph: null, up: '' };
+const S = { user: undefined, trips: null, meta: {}, mode: 'reg', a: { name: '', phone: '', pin: '' }, err: '', busy: false, newTrip: '', q: '', qName: '', found: undefined, form: null, install: null, pf: null, ph: null, up: '', show: {} };
 let store, stop = null, dirty = false, tt;
 const h = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const toast = (m) => { T.textContent = m; T.className = 'on'; clearTimeout(tt); tt = setTimeout(() => { T.className = ''; }, 3500); };
@@ -10,13 +10,13 @@ const MON = ['yan', 'fev', 'mar', 'apr', 'may', 'iyn', 'iyl', 'avq', 'sen', 'okt
 const when = (ms) => { const d = new Date(ms); return d.getDate() + ' ' + MON[d.getMonth()] + ', ' + z(d.getHours()) + ':' + z(d.getMinutes()); };
 const appUrl = () => location.origin + location.pathname;
 const wa = (text, phone) => window.open('https://wa.me/' + (phone || '') + '?text=' + encodeURIComponent(text), '_blank', 'noopener');
-const word = (v) => (v > 0 ? money(v) + ' alır' : v < 0 ? money(-v) + ' verir' : 'Hesab bağlıdır');
+const word = (v) => (v > 0 ? money(v) + ' alacaq' : v < 0 ? money(-v) + ' ödəyəcək' : 'Hesab bağlıdır');
 const color = (v) => (v > 0 ? '#1746C7' : v < 0 ? '#A8430B' : '#55617A');
 const BACK = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5 8 12l7 7"/></svg>';
 const LOGO = '<svg width="60" height="60" viewBox="0 0 64 64" aria-hidden="true"><path d="M30 34V6A28 28 0 0 0 2 34Z" fill="#fff"/><path d="M30 34H2a28 28 0 0 0 28 28Z" fill="#A9C0FF"/><path d="M30 34v28a28 28 0 0 0 28-28Z" fill="#fff"/><path d="M35 29V1a28 28 0 0 1 28 28Z" fill="#FFB36B"/></svg>';
 const ERR = {
   'auth/email-already-in-use': 'Bu nömrə artıq qeydiyyatdadır. “Daxil ol” seçin.',
-  'auth/invalid-credential': 'Nömrə və ya PIN səhvdir.', 'auth/wrong-password': 'Nömrə və ya PIN səhvdir.', 'auth/user-not-found': 'Nömrə və ya PIN səhvdir.',
+  'auth/invalid-credential': 'Nömrə və ya şifrə səhvdir.', 'auth/wrong-password': 'Nömrə və ya şifrə səhvdir.', 'auth/user-not-found': 'Nömrə və ya şifrə səhvdir.',
   'auth/network-request-failed': 'İnternet yoxdur. Yenidən yoxlayın.', 'auth/too-many-requests': 'Çox cəhd oldu. Bir az sonra yoxlayın.',
   'auth/operation-not-allowed': 'Firebase-də Email/Password girişi açılmayıb.', 'auth/configuration-not-found': 'Firebase-də Authentication açılmayıb.',
   'permission-denied': 'Server icazə vermədi. Firebase qaydalarını yoxlayın.'
@@ -38,17 +38,25 @@ function profile(id) {
   }
   return P[id];
 }
-const view = (t) => { const v = rawView(t); v.people.forEach((p) => { const r = profile(p.id); if (r) { p.name = r.name || p.name; p.pic = r.pic; p.reg = true; } }); return v; };
+const view = (t) => { const v = rawView(t); v.people.forEach((p) => { const r = profile(p.id); if (r) { p.name = r.name || p.name; p.pic = r.pic; p.reg = true; } p.raw = p.name; });
+  // Eyni adlılar qarışmasın: Mubariz (22). Bazaya həmişə əsl ad (raw) yazılır.
+  v.people.forEach((p) => {
+    const tw = v.people.filter((x) => x !== p && x.raw.toLowerCase() === p.raw.toLowerCase());
+    if (tw.length && isPhone(p.id)) p.name = p.raw + ' (' + p.id.slice(tw.some((x) => x.id.slice(-2) === p.id.slice(-2)) ? -4 : -2) + ')';
+  });
+  return v; };
 const nm = (v, id) => (v.people.find((p) => p.id === id) || {}).name || '?';
 const heads = (v) => v.people.filter((p) => !p.out).reduce((a, p) => a + p.share, 0);
 
+const EYE = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="cut" d="M4 4l16 16"/></svg>';
+const pinField = (id, path, val, text, auto) => `<div class="pin"><label for="${id}">${text}</label><div><input id="${id}" data-in="${path}" type="${S.show[id] ? 'text' : 'password'}" inputmode="numeric" maxlength="6" value="${h(val)}" autocomplete="${auto}"><button type="button" data-act="eye" data-v="${id}" aria-pressed="${!!S.show[id]}" aria-label="Şifrəni göstər">${EYE}</button></div></div>`;
 function login() {
   const r = S.mode === 'reg';
   return `<div class="scr pad login"><div>${LOGO}<h1>Nemes</h1><p>Birlikdə xərcləyin, hesabı Nemes bölsün.</p></div>${note()}
 <div class="seg"><button data-act="mode" data-v="reg" aria-pressed="${r}">Qeydiyyat</button><button data-act="mode" data-v="in" aria-pressed="${!r}">Daxil ol</button></div>
 <form data-act="auth">${r ? `<label>Adınız<input id="i-name" data-in="a.name" value="${h(S.a.name)}" maxlength="40" autocomplete="name"></label>` : ''}
 <label>Mobil nömrə<input id="i-phone" data-in="a.phone" type="tel" value="${h(S.a.phone)}" placeholder="050 000 00 00" autocomplete="tel"></label>
-<label>${r ? '6 rəqəmli PIN seçin, yadda saxlayın' : 'PIN'}<input id="i-pin" data-in="a.pin" type="${r ? 'text' : 'password'}" inputmode="numeric" maxlength="6" value="${h(S.a.pin)}" autocomplete="${r ? 'off' : 'current-password'}"></label>
+${pinField('i-pin', 'a.pin', S.a.pin, r ? '4 rəqəmli şifrə seçin, yadda saxlayın' : 'Şifrə', r ? 'off' : 'current-password')}
 <p class="err" role="alert">${h(S.err)}</p><button class="btn or" ${S.busy ? 'disabled' : ''}>${S.busy ? 'Gözləyin…' : r ? 'Başla' : 'Daxil ol'}</button></form></div>`;
 }
 function note() {
@@ -66,7 +74,7 @@ function note() {
 function list() {
   const cards = (S.trips || []).map(view).sort((a, b) => b.created - a.created).map((v) => {
     const c = calc(v), b = c.bal[S.user.phone] || 0;
-    return `<button class="card trip" data-act="open" data-v="${h(v.id)}"><span class="row"><span>${h(v.name)}</span><span>${money(c.total)}</span></span><span class="row m"><span>${heads(v)} nəfər</span><b style="font-size:15px;color:${color(b)}">${b > 0 ? 'Siz ' + money(b) + ' alırsınız' : b < 0 ? 'Siz ' + money(-b) + ' verirsiniz' : 'Hesab bağlıdır'}</b></span></button>`;
+    return `<button class="card trip" data-act="open" data-v="${h(v.id)}"><span class="row"><span>${h(v.name)}</span><span>${money(c.total)}</span></span><span class="row m"><span>${heads(v)} nəfər</span><b style="font-size:15px;color:${color(b)}">${b > 0 ? 'Siz ' + money(b) + ' alacaqsınız' : b < 0 ? 'Siz ' + money(-b) + ' ödəyəcəksiniz' : 'Hesab bağlıdır'}</b></span></button>`;
   }).join('');
   return `<div class="scr pad"><div class="bar"><h1 class="big">Səfərlərim</h1><button class="me" data-act="profil" aria-label="Profilim">${avatar(S.user.pic, S.user.name, 44)}<span>${h(S.user.name)}</span></button></div>${note()}
 <div class="grow">${S.trips === null ? '<p class="empty">Yüklənir…</p>' : cards || '<p class="empty">Hələ səfər yoxdur. Aşağıda adını yazıb yaradın.</p>'}</div>
@@ -79,8 +87,8 @@ function tripScr(v, tab) {
   else if (tab === 'hesab') {
     const max = Math.max(1, ...v.people.map((p) => Math.max(c.paid[p.id], c.owed[p.id])));
     const name = (id) => h(nm(v, id));
-    body = `<div class="grow in"><h2>Kim kimə verir</h2>${!c.debts.length && !c.waiting.length ? '<div class="card"><b>Heç kimin borcu yoxdur.</b></div>' : ''}
-${c.debts.map((d) => `<div class="card"><span class="col"><b>${name(d.from)} → ${name(d.to)}</b><span style="font-size:22px;font-weight:800">${money(d.amt)}</span></span><button class="btn sm" data-act="pay" data-f="${h(d.from)}" data-t="${h(d.to)}" data-m="${d.amt}">Pul verildi</button></div>`).join('')}
+    body = `<div class="grow in"><h2>Kim kimə ödəyəcək</h2>${!c.debts.length && !c.waiting.length ? '<div class="card"><b>Heç kimin borcu yoxdur.</b></div>' : ''}
+${c.debts.map((d) => `<div class="card"><span class="col"><b>${name(d.from)} → ${name(d.to)}</b><span style="font-size:22px;font-weight:800">${money(d.amt)}</span></span><button class="btn sm" data-act="pay" data-f="${h(d.from)}" data-t="${h(d.to)}" data-m="${d.amt}">Ödənildi</button></div>`).join('')}
 ${c.waiting.map((x) => `<div class="card"><span class="col"><b>${name(x.from)} → ${name(x.to)}: ${money(x.amt)}</b><span class="m">${name(x.to)} təsdiqləməlidir</span></span><span style="display:flex;flex-shrink:0">${x.to === me || v.owner === me ? `<button class="btn sm" data-act="got" data-v="${h(x.id)}">${x.to === me ? 'Aldım' : 'Alıb'}</button>` : ''}${x.author === me ? `<button class="txt red" data-act="undo" data-v="${h(x.id)}">Ləğv et</button>` : ''}</span></div>`).join('')}
 ${c.done.map((x) => `<div class="card del"><span class="m">${name(x.from)} → ${name(x.to)}: ${money(x.amt)}, bağlandı</span>${x.author === me ? `<button class="txt" data-act="undo" data-v="${h(x.id)}">Geri al</button>` : ''}</div>`).join('')}
 <h2 style="margin-top:12px">Kim nə qədər xərcləyib</h2><p class="m">Tünd xətt həmin adamın payını göstərir.</p>
@@ -90,7 +98,7 @@ ${v.people.map((p) => `<div class="per"><div class="row"><span><b>${h(p.name)}</
     const ex = v.items.filter((x) => x.k === 'x');
     body = `<div class="grow in">${ex.length ? '' : '<p class="empty">Hələ xərc yoxdur. İlk xərci aşağıdakı düymə ilə yazın.</p>'}${ex.map((x) => `<button class="card ${x.del ? 'del' : ''}" data-act="edit" data-v="${h(x.id)}"><span class="who">${avatar((v.people.find((p) => p.id === x.by) || {}).pic, nm(v, x.by), 38)}<span class="col"><b>${h(x.what)}</b><span class="m">${h(nm(v, x.by))} · ${when(x.at)}${!x.del && x.who.length < v.people.filter((p) => !p.out).length ? ' · ' + x.who.length + ' adama' : ''}${x.del ? ' · silinib' : x.ed ? ' · düzəldilib' : ''}</span></span></span><span class="amt">${money(x.amt)}</span></button>`).join('')}</div><div class="foot"><button class="btn or" data-act="new">+ Xərc yaz</button></div>`;
   }
-  return `<div class="scr"><div class="top"><div class="bar"><button class="back" data-act="home" aria-label="Səfərlərə qayıt">${BACK}</button><h1>${h(v.name)}</h1><button class="pill" data-act="people">${heads(v)} nəfər</button></div>
+  return `<div class="scr"><div class="top"><div class="bar"><button class="back" data-act="home" aria-label="Səfərlərə qayıt">${BACK}</button><div class="ttl"><h1>${h(v.name)}</h1><span class="m">Admin: ${h((v.people.find((p) => p.id === v.owner) || {}).raw)}, ${showPhone(v.owner)}</span></div><button class="pill" data-act="people">${heads(v)} nəfər</button></div>
 <div class="row" style="align-items:flex-end"><span><span class="m">Ümumi xərc</span><br><span class="tot">${money(c.total)}</span></span><span style="text-align:right"><span class="m">Sizin payınız</span><br><b style="font-size:22px">${money(c.owed[me] || 0)}</b></span></div>
 <div class="seg s3"><button data-act="tab" data-v="xercler" aria-pressed="${tab !== 'hesab' && tab !== 'qalereya'}">Xərclər</button><button data-act="tab" data-v="hesab" aria-pressed="${tab === 'hesab'}">Hesab</button><button data-act="tab" data-v="qalereya" aria-pressed="${tab === 'qalereya'}">Qalereya</button></div></div>${note() ? `<div style="padding:12px 20px 0">${note()}</div>` : ''}${body}</div>`;
 }
@@ -103,7 +111,7 @@ function formScr(v) {
   return `<form class="scr pad" data-act="save"><div class="bar"><button type="button" class="back" data-act="tab" data-v="xercler" aria-label="Geri">${BACK}</button><h1>${f.id ? 'Xərci düzəlt' : 'Yeni xərc'}</h1>${f.id ? '<button type="button" class="txt red" data-act="del">Sil</button>' : ''}</div>
 <div class="grow" style="gap:18px"><label>Məbləğ, ₼<input class="sum" id="i-amt" data-in="form.amt" inputmode="decimal" value="${h(f.amt)}" placeholder="0" autocomplete="off"></label>
 <label>Nəyə xərcləndi<input id="i-what" data-in="form.what" value="${h(f.what)}" maxlength="80" placeholder="Məsələn, yanacaq" autocomplete="off"></label>
-<div><p class="lab" style="margin-bottom:8px">Pulu kim verdi</p><div class="chips">${v.people.filter((p) => !p.out || f.by === p.id).map((p) => chip(p, f.by === p.id, 'by')).join('')}</div></div>
+<div><p class="lab" style="margin-bottom:8px">Kim ödəyib</p><div class="chips">${v.people.filter((p) => !p.out || f.by === p.id).map((p) => chip(p, f.by === p.id, 'by')).join('')}</div></div>
 <div><p class="lab" style="margin-bottom:8px">Kimlərə bölünür</p><div class="chips">${v.people.filter((p) => !p.out || f.who.includes(p.id)).map((p) => chip(p, f.who.includes(p.id), 'who')).join('')}</div><p class="m" id="split" style="margin-top:8px">${splitText(v)}</p></div></div>
 <p class="err" role="alert">${h(S.err)}</p><button class="btn or">Yadda saxla</button></form>`;
 }
@@ -117,22 +125,22 @@ function findBox(v) {
     return `<p class="m">Bu nömrə hələ Nemes-də yoxdur. Adını yazıb dəvət edin.</p><label>Adı<input id="i-qn" data-in="qName" value="${h(S.qName)}" maxlength="40"></label><button class="btn" data-act="add">Əlavə et və WhatsApp-da dəvət et</button>`;
   }
   if (/^[\d\s+()\-.]+$/.test(q)) return '<p class="m">Nömrəni tam yazın.</p>';
-  if (v.people.some((p) => !p.out && p.name.toLowerCase() === q.toLowerCase())) return '<p class="m">Bu ad artıq siyahıdadır.</p>';
+  if (v.people.some((p) => !p.out && p.raw.toLowerCase() === q.toLowerCase())) return '<p class="m">Bu ad artıq siyahıdadır.</p>';
   return `<button class="btn" data-act="add">“${h(q)}” adını əlavə et</button>`;
 }
 const usedIds = (v) => { const u = new Set(); v.items.forEach((x) => (x.k === 't' ? [x.from, x.to] : [x.by, ...x.who]).forEach((i) => u.add(i))); return u; };
 function peopleScr(v) {
   const me = S.user.phone, own = v.owner === me, on = v.people.filter((p) => !p.out), off = v.people.filter((p) => p.out && p.o < 9e15);
   return `<div class="scr pad"><div class="bar"><button class="back" data-act="tab" data-v="xercler" aria-label="Geri">${BACK}</button><h1>Qrup</h1>${own ? '<button class="txt" data-act="rename">Adını dəyiş</button>' : ''}</div>
-${own ? `<label>Adam əlavə et: nömrə və ya ad<input id="i-q" data-in="q" value="${h(S.q)}" maxlength="40" placeholder="055 000 00 00" autocomplete="off"></label><div id="find" style="display:flex;flex-direction:column;gap:10px">${findBox(v)}</div>` : `<p class="m">Adam əlavə etmək və çıxarmaq qrupun admininin işidir: ${h(nm(v, v.owner))}.</p>`}
+${own ? `<label>Adam əlavə et: nömrə və ya ad<input id="i-q" data-in="q" value="${h(S.q)}" maxlength="40" placeholder="055 000 00 00" autocomplete="off"></label><div id="find" style="display:flex;flex-direction:column;gap:10px">${findBox(v)}</div>` : `<p class="m">Qrupun admini: ${h(nm(v, v.owner))}, ${showPhone(v.owner)}. Adam əlavə etmək, çıxarmaq və qrupu silmək ona aiddir.</p>`}
 <div class="grow" style="gap:8px">${on.map((p) => `<div class="card gcard" style="padding:10px 8px 6px 12px;align-items:flex-start"><span class="who" style="align-items:flex-start">${avatar(p.pic, p.name, 44)}<span class="col"><span><b>${h(p.name)}</b>${p.id === v.owner ? '<span class="tag">admin</span>' : ''}</span>${isPhone(p.id) ? `<span class="m">${showPhone(p.id)}${p.reg ? '' : ' · hələ qoşulmayıb'}</span>` : ''}</span></span>${own ? `<span class="step"><button data-act="less" data-v="${h(p.id)}" aria-label="${h(p.name)}: payı azalt">−</button><span>${p.share} pay</span><button data-act="more" data-v="${h(p.id)}" aria-label="${h(p.name)}: payı artır">+</button></span>` : `<span class="m" style="padding:10px 8px 0 0;white-space:nowrap">${p.share} pay</span>`}${own && p.id !== me ? `<span class="acts"><button class="txt red" data-act="drop" data-v="${h(p.id)}">Çıxar</button>${isPhone(p.id) && p.reg ? `<button class="txt" data-act="boss" data-v="${h(p.id)}">Admin et</button>` : ''}</span>` : ''}</div>`).join('')}
 ${off.length ? `<p class="m">Qrupdan çıxıb, köhnə xərcləri hesabda qalır: ${off.map((p) => h(p.name)).join(', ')}</p>` : ''}
-${own ? '<p class="m">3 nəfərlik ailə gəlirsə, bir adam yazıb 3 pay seçin. Pay dəyişəndə səfərin bütün xərcləri yenidən hesablanır.</p><button class="txt red" data-act="deltrip">Səfəri sil</button>' : '<button class="txt red" data-act="leave">Qrupdan çıx</button>'}</div><button class="btn" data-act="tab" data-v="xercler">Hazırdır</button></div>`;
+${own ? '<p class="m">3 nəfərlik ailə gəlirsə, bir adam yazıb 3 pay seçin. Pay dəyişəndə səfərin bütün xərcləri yenidən hesablanır.</p><button class="btn danger" data-act="deltrip">Qrupu sil</button>' : '<button class="txt red" data-act="leave">Qrupdan çıx</button>'}</div><button class="btn" data-act="tab" data-v="xercler">Hazırdır</button></div>`;
 }
 function gallery(v) {
   const l = S.ph && S.ph.list, own = v.owner === S.user.phone, link = /^https:\/\/\S+$/.test(v.album || '') ? v.album : '';
   return `<div class="grow in">${link ? `<a class="btn" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="${h(link)}" target="_blank" rel="noopener noreferrer">Video albomunu aç</a>` : ''}
-${own ? `<button class="txt" data-act="album">${link ? 'Video albomunun linkini dəyiş' : 'Videolar üçün albom linki qoy'}</button>` : ''}
+${own ? `<button class="txt" data-act="album">${link ? 'Video albomunun linkini dəyiş' : 'Video albomu qoş (Google Foto)'}</button>` : ''}${own && !link ? '<p class="m" style="text-align:center">Google Foto-da ortaq albom açın, linkini bura qoyun. Videolar həmin albomda olacaq.</p>' : ''}
 ${!l ? '<p class="empty">Yüklənir…</p>' : l.length ? `<div class="gal">${l.map((p, i) => `<button data-act="foto" data-v="${h(p.id)}" aria-label="Şəkil ${i + 1}, ${h(nm(v, p.by))}">${/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p.th) ? `<img src="${p.th}" alt="">` : ''}</button>`).join('')}</div>` : '<p class="empty">Hələ şəkil yoxdur. İlk şəkli siz qoyun.</p>'}</div>
 <div class="foot"><label class="btn or file">${S.up ? h(S.up) : '+ Şəkil yüklə'}<input type="file" id="i-photos" accept="image/*" multiple data-file="photos" ${S.up ? 'disabled' : ''}></label></div>`;
 }
@@ -155,7 +163,7 @@ function profScr() {
 <div><p class="lab" style="margin-bottom:8px">Profil şəkli: ikon seçin</p><div class="icons">${Array.from({ length: COUNT }, (_, i) => `<button type="button" data-act="pic" data-v="i:${i}" aria-label="İkon ${i + 1}" aria-pressed="${f.pic === 'i:' + i}">${avatar('i:' + i, '', 48)}</button>`).join('')}</div></div>
 <label class="file" style="min-height:48px;border:1px solid var(--line);border-radius:12px;background:#fff;font-size:16px;color:var(--blue)">Və ya öz şəklinizi yükləyin<input type="file" id="i-pic" accept="image/*" data-file="pic"></label>
 <button class="btn">Yadda saxla</button></form>
-<form data-act="savepin" style="display:flex;flex-direction:column;gap:12px;margin-top:6px"><h2>PIN-i dəyiş</h2><label>İndiki PIN<input id="i-old" data-in="pf.old" type="password" inputmode="numeric" maxlength="6" value="${h(f.old)}" autocomplete="current-password"></label><label>Yeni 6 rəqəmli PIN<input id="i-new" data-in="pf.pin" type="text" inputmode="numeric" maxlength="6" value="${h(f.pin)}" autocomplete="off"></label><p class="err" role="alert">${h(f.err)}</p><button class="btn" ${S.busy ? 'disabled' : ''}>PIN-i dəyiş</button></form></div></div>`;
+<form data-act="savepin" style="display:flex;flex-direction:column;gap:12px;margin-top:6px"><h2>Şifrəni dəyiş</h2>${pinField('i-old', 'pf.old', f.old, 'İndiki şifrə', 'current-password')}${pinField('i-new', 'pf.pin', f.pin, 'Yeni 4 rəqəmli şifrə', 'off')}<p class="err" role="alert">${h(f.err)}</p><button class="btn" ${S.busy ? 'disabled' : ''}>Şifrəni dəyiş</button></form></div></div>`;
 }
 function watchPh(tid) {
   if ((S.ph && S.ph.tid) === tid) return;
@@ -216,7 +224,7 @@ function look() {
   }, 350);
 }
 // Xərci olan adam hesabda qalır, xərci olmayan tam silinir.
-const out = (v, id) => { const p = v.people.find((x) => x.id === id); write(store.dropPerson(v.id, id, usedIds(v).has(id) ? { name: p.name, share: p.share, o: p.o, out: true } : null)); };
+const out = (v, id) => { const p = v.people.find((x) => x.id === id); write(store.dropPerson(v.id, id, usedIds(v).has(id) ? { name: p.raw, share: p.share, o: p.o, out: true } : null)); };
 async function files(kind, list) {
   if (kind === 'pic') {
     try { const d = await toData(await shrink(list[0], 160, 14000, true)); if (S.pf) { S.pf.pic = d; render(); } } catch (e) { toast('Alınmadı: ' + e.message); }
@@ -236,11 +244,12 @@ async function files(kind, list) {
 }
 const strip = ({ id, ...x }) => x;
 const act = {
+  eye(d) { const on = S.show[d.v] = !S.show[d.v], i = document.getElementById(d.v), b = i.nextElementSibling; i.type = on ? 'text' : 'password'; b.setAttribute('aria-pressed', on); },
   mode: (d) => { S.mode = d.v; S.err = ''; render(); },
   async auth() {
     if (S.busy) return;
     const name = S.a.name.trim(), ph = normPhone(S.a.phone), reg = S.mode === 'reg';
-    S.err = reg && !name ? 'Adınızı yazın.' : !ph ? 'Nömrəni tam yazın, məsələn 050 123 45 67.' : !/^\d{6}$/.test(S.a.pin) ? 'PIN 6 rəqəm olmalıdır.' : '';
+    S.err = reg && !name ? 'Adınızı yazın.' : !ph ? 'Nömrəni tam yazın, məsələn 050 123 45 67.' : !(reg ? /^\d{4}$/ : /^(\d{4}|\d{6})$/).test(S.a.pin) ? 'Şifrə 4 rəqəm olmalıdır.' : '';
     if (S.err) return render();
     S.busy = true; render();
     try { reg ? await store.register(name, ph, S.a.pin) : await store.login(ph, S.a.pin); S.a.pin = ''; } catch (e) { console.error(e); S.err = say(e); }
@@ -255,11 +264,11 @@ const act = {
   },
   async savepin() {
     const f = S.pf; if (S.busy) return;
-    f.err = !/^\d{6}$/.test(f.old) || !/^\d{6}$/.test(f.pin) ? 'Hər iki PIN 6 rəqəm olmalıdır.' : f.old === f.pin ? 'Yeni PIN köhnə ilə eynidir.' : '';
+    f.err = !/^(\d{4}|\d{6})$/.test(f.old) ? 'İndiki şifrəni tam yazın.' : !/^\d{4}$/.test(f.pin) ? 'Yeni şifrə 4 rəqəm olmalıdır.' : f.old === f.pin ? 'Yeni şifrə köhnə ilə eynidir.' : '';
     if (f.err) return render();
     S.busy = true; render();
-    try { await store.changePin(f.old, f.pin); f.old = f.pin = ''; toast('PIN dəyişdi. Yenisini yadda saxlayın.'); }
-    catch (e) { console.error(e); f.err = /credential|password/.test(e.code || '') ? 'İndiki PIN səhvdir.' : say(e); }
+    try { await store.changePin(f.old, f.pin); f.old = f.pin = ''; toast('Şifrə dəyişdi. Yenisini yadda saxlayın.'); }
+    catch (e) { console.error(e); f.err = /credential|password/.test(e.code || '') ? 'İndiki şifrə səhvdir.' : say(e); }
     S.busy = false; render();
   },
   rename() { const v = cur(), n = (prompt('Səfərin yeni adı:', v.name) || '').trim().slice(0, 60); if (n && n !== v.name) write(store.setInfo(v.id, { name: n })); },
@@ -270,7 +279,7 @@ const act = {
     go('#/', true); out(v, me);
   },
   album() {
-    const v = cur(), n = prompt('Google Foto və ya başqa albomun linki (https:// ilə başlamalıdır):', v.album || ''); if (n === null) return;
+    const v = cur(), n = prompt('Google Foto albomunun linkini yapışdırın:', v.album || ''); if (n === null) return;
     const u = n.trim(); if (u && !/^https:\/\/\S+$/.test(u) || u.length > 500) return toast('Link https:// ilə başlamalıdır.');
     write(store.setInfo(v.id, { album: u }));
   },
@@ -323,12 +332,12 @@ const act = {
     if (nw) wa('Salam! “' + v.name + '” səfərinin xərclərini Nemes-də yazırıq. Bu nömrə ilə qeydiyyatdan keç: ' + appUrl(), ph);
     S.q = ''; S.qName = ''; S.found = undefined; if (document.activeElement) document.activeElement.blur(); render();
   },
-  step(d, k) { const v = cur(), p = v.people.find((x) => x.id === d.v), share = Math.max(1, Math.min(9, p.share + k)); if (share !== p.share) write(store.setPerson(v.id, p.id, { name: p.name, share, o: p.o })); },
+  step(d, k) { const v = cur(), p = v.people.find((x) => x.id === d.v), share = Math.max(1, Math.min(9, p.share + k)); if (share !== p.share) write(store.setPerson(v.id, p.id, { name: p.raw, share, o: p.o })); },
   less: (d) => act.step(d, -1), more: (d) => act.step(d, 1),
   drop(d) { const v = cur(); if (confirm(nm(v, d.v) + ' qrupdan çıxarılsın?' + (usedIds(v).has(d.v) ? ' Köhnə xərcləri hesabda qalacaq.' : ''))) out(v, d.v); },
   async deltrip() {
-    const v = cur(); if (!navigator.onLine) return toast('Səfəri silmək üçün internet lazımdır.');
-    if (!confirm('“' + v.name + '” səfəri bütün xərcləri və şəkilləri ilə HAMI üçün silinsin? Geri qaytarmaq olmur.')) return;
+    const v = cur(); if (!navigator.onLine) return toast('Qrupu silmək üçün internet lazımdır.');
+    if (!confirm('“' + v.name + '” qrupu bütün xərcləri və şəkilləri ilə HAMI üçün silinsin? Geri qaytarmaq olmur.')) return;
     go('#/', true); write(store.deleteTrip(v.id));
   },
   share() {

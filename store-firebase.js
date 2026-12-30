@@ -8,6 +8,9 @@ const au = getAuth(app);
 const db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
 // Nömrə Firebase-də texniki ünvan kimi saxlanır. Bu ünvana məktub getmir.
 const mail = (phone) => phone + '@nemes.mmdesign.az';
+// Firebase ən azı 6 simvol istəyir, bizdə isə şifrə 4 rəqəmdir: qalanını özümüz əlavə edirik.
+// Əvvəlki 6 rəqəmli şifrələr olduğu kimi işləyir.
+const secret = (pin) => (pin.length === 4 ? pin + '-nemes' : pin);
 const ls = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
 const trip = (id) => doc(db, 'trips', id);
 let me = null;
@@ -31,16 +34,16 @@ export function auth(cb) {
 export async function register(name, phone, pin) {
   const old = ls.get('nemes-name-' + phone);
   ls.set('nemes-name-' + phone, name);
-  try { await createUserWithEmailAndPassword(au, mail(phone), pin); }
+  try { await createUserWithEmailAndPassword(au, mail(phone), secret(pin)); }
   catch (e) { if (old) ls.set('nemes-name-' + phone, old); else try { localStorage.removeItem('nemes-name-' + phone); } catch {} throw e; }
 }
-export const login = (phone, pin) => signInWithEmailAndPassword(au, mail(phone), pin);
+export const login = (phone, pin) => signInWithEmailAndPassword(au, mail(phone), secret(pin));
 export const logout = () => signOut(au);
 export async function getProfile(phone) { const s = await getDoc(doc(db, 'people', phone)); return s.exists() ? { name: s.data().name, pic: s.data().pic || '' } : null; }
 export const saveProfile = (p) => { ls.set('nemes-name-' + me, p.name); return setDoc(doc(db, 'people', me), { name: p.name, pic: p.pic || '' }); };
 export async function changePin(old, pin) {
-  await reauthenticateWithCredential(au.currentUser, EmailAuthProvider.credential(mail(me), old));
-  await updatePassword(au.currentUser, pin);
+  await reauthenticateWithCredential(au.currentUser, EmailAuthProvider.credential(mail(me), secret(old)));
+  await updatePassword(au.currentUser, secret(pin));
 }
 export function watch(cb, fail) {
   return onSnapshot(query(collection(db, 'trips'), where('phones', 'array-contains', me)), { includeMetadataChanges: true },

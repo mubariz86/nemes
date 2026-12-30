@@ -1,4 +1,4 @@
-const C = 'nemes-2', G = 'https://www.gstatic.com/firebasejs/12.18.0/';
+const C = 'nemes-3', G = 'https://www.gstatic.com/firebasejs/12.18.0/';
 const OWN = ['./', 'style.css', 'config.js', 'app.js', 'calc.js', 'icons.js', 'store-firebase.js', 'store-local.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(C).then(async (c) => {
   await c.addAll(OWN.map((u) => new Request(u, { cache: 'reload' })));
