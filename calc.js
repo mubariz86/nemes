@@ -14,12 +14,12 @@ export function split(amt, who, people) {
   return out;
 }
 export function view(t) {
-  const people = Object.entries(t.people || {}).map(([id, p]) => ({ id, name: p.name, share: p.share || 1, o: p.o || 0 }))
+  const people = Object.entries(t.people || {}).map(([id, p]) => ({ id, name: p.name, share: p.share || 1, o: p.o || 0, out: !!p.out }))
     .sort((a, b) => a.o - b.o || (a.id < b.id ? -1 : 1));
   const items = Object.entries(t.items || {}).map(([id, x]) => ({ id, ...x })).sort((a, b) => b.at - a.at || (a.id < b.id ? 1 : -1));
   const need = new Set();
   items.forEach((x) => (x.k === 't' ? [x.from, x.to] : [x.by, ...(x.who || [])]).forEach((id) => need.add(id)));
-  need.forEach((id) => { if (!people.some((p) => p.id === id)) people.push({ id, name: 'Çıxarılmış adam', share: 1, o: 9e15 }); });
+  need.forEach((id) => { if (!people.some((p) => p.id === id)) people.push({ id, name: 'Çıxarılmış adam', share: 1, o: 9e15, out: true }); });
   return { ...t, people, items };
 }
 export function calc(v) {

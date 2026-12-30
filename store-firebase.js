@@ -1,7 +1,7 @@
 // Yeganə fayl ki, Firebase-i tanıyır. Sabah başqa serverə keçsək, yalnız bu fayl dəyişəcək.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.18.0/firebase-app.js';
-import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.18.0/firebase-auth.js';
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where, onSnapshot, arrayUnion, arrayRemove, deleteField, FieldPath } from 'https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js';
+import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, reauthenticateWithCredential, EmailAuthProvider, updatePassword } from 'https://www.gstatic.com/firebasejs/12.18.0/firebase-auth.js';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where, onSnapshot, arrayUnion, arrayRemove, deleteField, FieldPath, getDocs, orderBy, limit, writeBatch, Bytes } from 'https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js';
 
 const app = initializeApp(window.NEMES_CONFIG);
 const au = getAuth(app);
@@ -22,7 +22,7 @@ export function auth(cb) {
     try {
       const s = await getDoc(doc(db, 'people', phone));
       if (me !== phone) return;
-      if (s.exists()) { ls.set('nemes-name-' + phone, s.data().name); if (s.data().name !== saved) cb({ phone, name: s.data().name }); }
+      if (s.exists()) { ls.set('nemes-name-' + phone, s.data().name); cb({ phone, name: s.data().name, pic: s.data().pic || '' }); }
       else if (saved) await setDoc(doc(db, 'people', phone), { name: saved });
       else cb({ phone, name: phone });
     } catch (e) { console.error(e); if (!saved && me === phone) cb({ phone, name: phone }); }
@@ -36,7 +36,12 @@ export async function register(name, phone, pin) {
 }
 export const login = (phone, pin) => signInWithEmailAndPassword(au, mail(phone), pin);
 export const logout = () => signOut(au);
-export async function lookup(phone) { const s = await getDoc(doc(db, 'people', phone)); return s.exists() ? s.data().name : null; }
+export async function getProfile(phone) { const s = await getDoc(doc(db, 'people', phone)); return s.exists() ? { name: s.data().name, pic: s.data().pic || '' } : null; }
+export const saveProfile = (p) => { ls.set('nemes-name-' + me, p.name); return setDoc(doc(db, 'people', me), { name: p.name, pic: p.pic || '' }); };
+export async function changePin(old, pin) {
+  await reauthenticateWithCredential(au.currentUser, EmailAuthProvider.credential(mail(me), old));
+  await updatePassword(au.currentUser, pin);
+}
 export function watch(cb, fail) {
   return onSnapshot(query(collection(db, 'trips'), where('phones', 'array-contains', me)), { includeMetadataChanges: true },
     (s) => cb(s.docs.map((x) => ({ id: x.id, ...x.data() })), { pending: s.metadata.hasPendingWrites, cached: s.metadata.fromCache }), fail);
@@ -47,5 +52,24 @@ export const setItem = (tid, id, it) => updateDoc(trip(tid), new FieldPath('item
 export const setPerson = (tid, id, p, phone) => phone
   ? updateDoc(trip(tid), new FieldPath('people', id), p, 'phones', arrayUnion(phone))
   : updateDoc(trip(tid), new FieldPath('people', id), p);
-export const dropPerson = (tid, id) => updateDoc(trip(tid), new FieldPath('people', id), deleteField(), 'phones', arrayRemove(id));
-export const deleteTrip = (tid) => deleteDoc(trip(tid));
+// p verilsə adam hesabda qalır, sadəcə qrupdan çıxır. Verilməsə tam silinir.
+export const dropPerson = (tid, id, p) => updateDoc(trip(tid), new FieldPath('people', id), p || deleteField(), 'phones', arrayRemove(id));
+export const setInfo = (tid, o) => updateDoc(trip(tid), o);
+const photos = (tid) => collection(db, 'trips', tid, 'photos');
+const both = (tid, id) => [doc(db, 'trips', tid, 'photos', id), doc(db, 'trips', tid, 'full', id)];
+export const watchPhotos = (tid, cb, fail) => onSnapshot(query(photos(tid), orderBy('at', 'desc'), limit(300)), (s) => cb(s.docs.map((d) => ({ id: d.id, ...d.data() }))), fail);
+export async function addPhoto(tid, id, meta, blob) {
+  const [a, b] = both(tid, id), w = writeBatch(db);
+  w.set(a, meta); w.set(b, { by: meta.by, img: Bytes.fromUint8Array(new Uint8Array(await blob.arrayBuffer())) });
+  return w.commit();
+}
+export async function getFull(tid, id) { const s = await getDoc(both(tid, id)[1]); return s.exists() ? new Blob([s.data().img.toUint8Array()], { type: 'image/jpeg' }) : null; }
+export const delPhoto = (tid, id) => { const w = writeBatch(db); both(tid, id).forEach((r) => w.delete(r)); return w.commit(); };
+export async function deleteTrip(tid) {
+  for (;;) {
+    const s = await getDocs(query(photos(tid), limit(100)));
+    if (s.empty) break;
+    const w = writeBatch(db); s.docs.forEach((d) => both(tid, d.id).forEach((r) => w.delete(r))); await w.commit();
+  }
+  return deleteDoc(trip(tid));
+}
