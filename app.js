@@ -2,7 +2,7 @@ import { avatar, shrink, toData, COUNT } from './icons.js';
 import { money, parseMoney, split, view as rawView, calc, normPhone, showPhone, isPhone } from './calc.js';
 
 const $ = document.getElementById('app'), T = document.getElementById('toast');
-const S = { user: undefined, trips: null, meta: {}, mode: 'reg', a: { name: '', phone: '', pin: '' }, err: '', busy: false, newTrip: '', q: '', qName: '', found: undefined, form: null, install: null, pf: null, ph: null, up: '', show: {} };
+const S = { user: undefined, trips: null, meta: {}, mode: 'reg', a: { name: '', phone: '', pin: '' }, err: '', busy: false, newTrip: '', q: '', qName: '', found: undefined, form: null, install: null, pf: null, ph: null, up: '', show: {}, note: '', chk: '' };
 let store, stop = null, dirty = false, tt;
 const h = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const toast = (m) => { T.textContent = m; T.className = 'on'; clearTimeout(tt); tt = setTimeout(() => { T.className = ''; }, 3500); };
@@ -72,9 +72,9 @@ function note() {
   return o;
 }
 function list() {
-  const cards = (S.trips || []).map(view).sort((a, b) => b.created - a.created).map((v) => {
+  const cards = (S.trips || []).map(view).sort((a, b) => !!a.closed - !!b.closed || b.created - a.created).map((v) => {
     const c = calc(v), b = c.bal[S.user.phone] || 0;
-    return `<button class="card trip" data-act="open" data-v="${h(v.id)}"><span class="row"><span>${h(v.name)}</span><span>${money(c.total)}</span></span><span class="row m"><span>${heads(v)} nəfər</span><b style="font-size:15px;color:${color(b)}">${b > 0 ? 'Siz ' + money(b) + ' alacaqsınız' : b < 0 ? 'Siz ' + money(-b) + ' ödəyəcəksiniz' : 'Hesab bağlıdır'}</b></span></button>`;
+    return `<button class="card trip" data-act="open" data-v="${h(v.id)}"><span class="row"><span>${h(v.name)}${v.closed ? '<span class="tag">bağlanıb</span>' : ''}</span><span>${money(c.total)}</span></span><span class="row m"><span>${heads(v)} nəfər</span><b style="font-size:15px;color:${color(b)}">${b > 0 ? 'Siz ' + money(b) + ' alacaqsınız' : b < 0 ? 'Siz ' + money(-b) + ' ödəyəcəksiniz' : 'Hesab bağlıdır'}</b></span></button>`;
   }).join('');
   return `<div class="scr pad"><div class="bar"><h1 class="big">Səfərlərim</h1><button class="me" data-act="profil" aria-label="Profilim">${avatar(S.user.pic, S.user.name, 44)}<span>${h(S.user.name)}</span></button></div>${note()}
 <div class="grow">${S.trips === null ? '<p class="empty">Yüklənir…</p>' : cards || '<p class="empty">Hələ səfər yoxdur. Aşağıda adını yazıb yaradın.</p>'}</div>
@@ -93,10 +93,10 @@ ${c.waiting.map((x) => `<div class="card"><span class="col"><b>${name(x.from)} �
 ${c.done.map((x) => `<div class="card del"><span class="m">${name(x.from)} → ${name(x.to)}: ${money(x.amt)}, bağlandı</span>${x.author === me ? `<button class="txt" data-act="undo" data-v="${h(x.id)}">Geri al</button>` : ''}</div>`).join('')}
 <h2 style="margin-top:12px">Kim nə qədər xərcləyib</h2><p class="m">Tünd xətt həmin adamın payını göstərir.</p>
 ${v.people.map((p) => `<div class="per"><div class="row"><span><b>${h(p.name)}</b> ${money(c.paid[p.id])}</span><b style="color:${color(c.bal[p.id])}">${word(c.bal[p.id])}</b></div><div class="pb" aria-hidden="true"><i style="width:${(c.paid[p.id] / max) * 100}%;background:${color(c.bal[p.id])}"></i><u style="left:calc(${(c.owed[p.id] / max) * 100}% - 3px)"></u></div></div>`).join('')}
-<button class="btn" style="margin-top:14px" data-act="share">Hesabı WhatsApp-a göndər</button></div>`;
+<button class="btn or" style="margin-top:14px" data-act="yekun">Səfərin yekunu</button><button class="btn" data-act="share">Hesabı WhatsApp-a göndər</button></div>`;
   } else {
     const ex = v.items.filter((x) => x.k === 'x');
-    body = `<div class="grow in">${ex.length ? '' : '<p class="empty">Hələ xərc yoxdur. İlk xərci aşağıdakı düymə ilə yazın.</p>'}${ex.map((x) => `<button class="card ${x.del ? 'del' : ''}" data-act="edit" data-v="${h(x.id)}"><span class="who">${avatar((v.people.find((p) => p.id === x.by) || {}).pic, nm(v, x.by), 38)}<span class="col"><b>${h(x.what)}</b><span class="m">${h(nm(v, x.by))} · ${when(x.at)}${!x.del && x.who.length < v.people.filter((p) => !p.out).length ? ' · ' + x.who.length + ' adama' : ''}${x.del ? ' · silinib' : x.ed ? ' · düzəldilib' : ''}</span></span></span><span class="amt">${money(x.amt)}</span></button>`).join('')}</div><div class="foot"><button class="btn or" data-act="new">+ Xərc yaz</button></div>`;
+    body = `<div class="grow in">${ex.length ? '' : '<p class="empty">Hələ xərc yoxdur. İlk xərci aşağıdakı düymə ilə yazın.</p>'}${ex.map((x) => `<button class="card ${x.del ? 'del' : ''}" data-act="edit" data-v="${h(x.id)}"><span class="who">${avatar((v.people.find((p) => p.id === x.by) || {}).pic, nm(v, x.by), 38)}<span class="col"><b>${h(x.what)}</b><span class="m">${h(nm(v, x.by))} · ${when(x.at)}${!x.del && x.who.length < v.people.filter((p) => !p.out).length ? ' · ' + x.who.length + ' adama' : ''}${x.del ? ' · silinib' : x.ed ? ' · düzəldilib' : ''}</span>${x.chk || notesOf(v, x.id).length ? `<span class="m" style="color:var(--blue);font-weight:600">${[x.chk ? 'çek var' : '', notesOf(v, x.id).length ? notesOf(v, x.id).length + ' şərh' : ''].filter(Boolean).join(' · ')}</span>` : ''}</span></span><span class="amt">${money(x.amt)}</span></button>`).join('')}</div><div class="foot">${v.closed ? '<p class="note">Səfər bağlanıb. Yeni xərc yazmaq olmur, ödənişləri qeyd etmək olar.</p>' : '<button class="btn or" data-act="new">+ Xərc yaz</button>'}</div>`;
   }
   return `<div class="scr"><div class="top"><div class="bar"><button class="back" data-act="home" aria-label="Səfərlərə qayıt">${BACK}</button><div class="ttl"><h1>${h(v.name)}</h1><span class="m">Admin: ${h((v.people.find((p) => p.id === v.owner) || {}).raw)}, ${showPhone(v.owner)}</span></div><button class="pill" data-act="people">${heads(v)} nəfər</button></div>
 <div class="row" style="align-items:flex-end"><span><span class="m">Ümumi xərc</span><br><span class="tot">${money(c.total)}</span></span><span style="text-align:right"><span class="m">Sizin payınız</span><br><b style="font-size:22px">${money(c.owed[me] || 0)}</b></span></div>
@@ -111,8 +111,10 @@ function formScr(v) {
   return `<form class="scr pad" data-act="save"><div class="bar"><button type="button" class="back" data-act="tab" data-v="xercler" aria-label="Geri">${BACK}</button><h1>${f.id ? 'Xərci düzəlt' : 'Yeni xərc'}</h1>${f.id ? '<button type="button" class="txt red" data-act="del">Sil</button>' : ''}</div>
 <div class="grow" style="gap:18px"><label>Məbləğ, ₼<input class="sum" id="i-amt" data-in="form.amt" inputmode="decimal" value="${h(f.amt)}" placeholder="0" autocomplete="off"></label>
 <label>Nəyə xərcləndi<input id="i-what" data-in="form.what" value="${h(f.what)}" maxlength="80" placeholder="Məsələn, yanacaq" autocomplete="off"></label>
+<div><p class="lab" style="margin-bottom:8px">Növü</p><div class="chips cats">${CATS.map((c) => `<button type="button" data-act="cat" data-v="${c[0]}" aria-pressed="${f.cat === c[0]}">${c[1]}</button>`).join('')}</div></div>
 <div><p class="lab" style="margin-bottom:8px">Kim ödəyib</p><div class="chips">${v.people.filter((p) => !p.out || f.by === p.id).map((p) => chip(p, f.by === p.id, 'by')).join('')}</div></div>
-<div><p class="lab" style="margin-bottom:8px">Kimlərə bölünür</p><div class="chips">${v.people.filter((p) => !p.out || f.who.includes(p.id)).map((p) => chip(p, f.who.includes(p.id), 'who')).join('')}</div><p class="m" id="split" style="margin-top:8px">${splitText(v)}</p></div></div>
+<div><p class="lab" style="margin-bottom:8px">Kimlərə bölünür</p><div class="chips">${v.people.filter((p) => !p.out || f.who.includes(p.id)).map((p) => chip(p, f.who.includes(p.id), 'who')).join('')}</div><p class="m" id="split" style="margin-top:8px">${splitText(v)}</p></div>
+<div>${f.blob || f.chk ? `<div class="card" style="border:1px solid var(--line)"><span class="who">${f.blob ? `<img src="${f.blob.u}" alt="" style="width:48px;height:48px;object-fit:cover;border-radius:8px">` : ''}<b>Çek əlavə olunub</b></span><button type="button" class="txt red" data-act="nochk">Çıxar</button></div>` : `<label class="file plain">+ Çek şəkli (istəyə görə)<input type="file" id="i-chk" accept="image/*" data-file="chk"></label>`}</div></div>
 <p class="err" role="alert">${h(S.err)}</p><button class="btn or">Yadda saxla</button></form>`;
 }
 function findBox(v) {
@@ -135,24 +137,51 @@ function peopleScr(v) {
 ${own ? `<label>Adam əlavə et: nömrə və ya ad<input id="i-q" data-in="q" value="${h(S.q)}" maxlength="40" placeholder="055 000 00 00" autocomplete="off"></label><div id="find" style="display:flex;flex-direction:column;gap:10px">${findBox(v)}</div>` : `<p class="m">Qrupun admini: ${h(nm(v, v.owner))}, ${showPhone(v.owner)}. Adam əlavə etmək, çıxarmaq və qrupu silmək ona aiddir.</p>`}
 <div class="grow" style="gap:8px">${on.map((p) => `<div class="card gcard" style="padding:10px 8px 6px 12px;align-items:flex-start"><span class="who" style="align-items:flex-start">${avatar(p.pic, p.name, 44)}<span class="col"><span><b>${h(p.name)}</b>${p.id === v.owner ? '<span class="tag">admin</span>' : ''}</span>${isPhone(p.id) ? `<span class="m">${showPhone(p.id)}${p.reg ? '' : ' · hələ qoşulmayıb'}</span>` : ''}</span></span>${own ? `<span class="step"><button data-act="less" data-v="${h(p.id)}" aria-label="${h(p.name)}: payı azalt">−</button><span>${p.share} pay</span><button data-act="more" data-v="${h(p.id)}" aria-label="${h(p.name)}: payı artır">+</button></span>` : `<span class="m" style="padding:10px 8px 0 0;white-space:nowrap">${p.share} pay</span>`}${own && p.id !== me ? `<span class="acts"><button class="txt red" data-act="drop" data-v="${h(p.id)}">Çıxar</button>${isPhone(p.id) && p.reg ? `<button class="txt" data-act="boss" data-v="${h(p.id)}">Admin et</button>` : ''}</span>` : ''}</div>`).join('')}
 ${off.length ? `<p class="m">Qrupdan çıxıb, köhnə xərcləri hesabda qalır: ${off.map((p) => h(p.name)).join(', ')}</p>` : ''}
-${own ? '<p class="m">3 nəfərlik ailə gəlirsə, bir adam yazıb 3 pay seçin. Pay dəyişəndə səfərin bütün xərcləri yenidən hesablanır.</p><button class="btn danger" data-act="deltrip">Qrupu sil</button>' : '<button class="txt red" data-act="leave">Qrupdan çıx</button>'}</div><button class="btn" data-act="tab" data-v="xercler">Hazırdır</button></div>`;
+${own ? `<p class="m">3 nəfərlik ailə gəlirsə, bir adam yazıb 3 pay seçin. Pay dəyişəndə səfərin bütün xərcləri yenidən hesablanır.</p><button class="btn" data-act="close">${v.closed ? 'Səfəri yenidən aç' : 'Səfəri bağla'}</button><p class="m">${v.closed ? 'Açılsa, yenidən xərc yazmaq olacaq.' : 'Səfər bitəndə bağlayın: yeni xərc yazılmayacaq, ödənişlər qalacaq.'}</p><button class="btn danger" data-act="deltrip">Qrupu sil</button>` : '<button class="txt red" data-act="leave">Qrupdan çıx</button>'}</div><button class="btn" data-act="tab" data-v="xercler">Hazırdır</button></div>`;
 }
 function gallery(v) {
   const l = S.ph && S.ph.list, own = v.owner === S.user.phone, link = /^https:\/\/\S+$/.test(v.album || '') ? v.album : '';
   return `<div class="grow in">${link ? `<a class="btn" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="${h(link)}" target="_blank" rel="noopener noreferrer">Video albomunu aç</a>` : ''}
 ${own ? `<button class="txt" data-act="album">${link ? 'Video albomunun linkini dəyiş' : 'Video albomu qoş (Google Foto)'}</button>` : ''}${own && !link ? '<p class="m" style="text-align:center">Google Foto-da ortaq albom açın, linkini bura qoyun. Videolar həmin albomda olacaq.</p>' : ''}
-${!l ? '<p class="empty">Yüklənir…</p>' : l.length ? `<div class="gal">${l.map((p, i) => `<button data-act="foto" data-v="${h(p.id)}" aria-label="Şəkil ${i + 1}, ${h(nm(v, p.by))}">${/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p.th) ? `<img src="${p.th}" alt="">` : ''}</button>`).join('')}</div>` : '<p class="empty">Hələ şəkil yoxdur. İlk şəkli siz qoyun.</p>'}</div>
+${!l ? '<p class="empty">Yüklənir…</p>' : l.length ? `<div class="gal">${l.map((p, i) => `<button data-act="foto" data-v="${h(p.id)}" aria-label="Şəkil ${i + 1}, ${h(nm(v, p.by))}">${/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p.th) ? `<img src="${p.th}" alt="">` : ''}${(p.likes || []).length ? `<span class="lk">${HEART}${p.likes.length}</span>` : ''}</button>`).join('')}</div>` : '<p class="empty">Hələ şəkil yoxdur. İlk şəkli siz qoyun.</p>'}</div>
 <div class="foot"><label class="btn or file">${S.up ? h(S.up) : '+ Şəkil yüklə'}<input type="file" id="i-photos" accept="image/*" multiple data-file="photos" ${S.up ? 'disabled' : ''}></label></div>`;
 }
+const HEART = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 20S3.5 14.8 3.5 8.9A4.6 4.6 0 0 1 12 6.4a4.6 4.6 0 0 1 8.5 2.5C20.5 14.8 12 20 12 20Z"/></svg>';
 const urls = {};
+function full(tid, id) {
+  if (!urls[id]) { urls[id] = 'wait'; store.getFull(tid, id).then((b) => { if (b) { urls[id] = { b, u: URL.createObjectURL(b) }; soft(); } else { delete urls[id]; toast('Şəkil tapılmadı.'); } }).catch(() => { delete urls[id]; toast('Böyük şəkil açılmadı. İnterneti yoxlayın.'); }); }
+  return urls[id] && urls[id].u;
+}
+function expScr(v, id) {
+  const x = v.items.find((i) => i.id === id && i.k === 'x'), me = S.user.phone;
+  if (!x) return tripScr(v, 'xercler');
+  const s = split(x.amt, x.who, v.people), ns = notesOf(v, id), pic = x.chk && S.chk === x.chk ? full(v.id, x.chk) : '', per = (i) => v.people.find((p) => p.id === i) || {};
+  return `<div class="scr pad"><div class="bar"><button class="back" data-act="tab" data-v="xercler" aria-label="Geri">${BACK}</button><h1>${h(x.what)}</h1>${x.author === me && !x.del && !v.closed ? `<button class="txt" data-act="fix" data-v="${h(id)}">Düzəlt</button>` : ''}</div>
+<div class="grow"><div class="card" style="flex-direction:column;align-items:stretch;gap:10px"><span class="tot" style="${x.del ? 'text-decoration:line-through;color:var(--mut)' : ''}">${money(x.amt)}</span>
+<span class="who">${avatar(per(x.by).pic, nm(v, x.by), 38)}<span class="col"><b>${h(nm(v, x.by))} ödəyib</b><span class="m">${when(x.at)} · ${CATS.find((c) => c[0] === catOf(x))[1]}${x.del ? ' · silinib' : x.ed ? ' · düzəldilib' : ''}</span></span></span>
+<span class="m">${x.who.map((i) => h(nm(v, i)) + ': ' + money(s[i] || 0)).join(', ')}</span>${x.author !== x.by ? `<span class="m">Yazan: ${h(nm(v, x.author))}</span>` : ''}
+${x.chk ? (S.chk === x.chk ? (pic ? `<img src="${pic}" alt="Çek" style="width:100%;border-radius:10px">` : '<span class="m">Çek yüklənir…</span>') : `<button class="btn sm" data-act="chk" data-v="${h(x.chk)}">Çekə bax</button>`) : ''}</div>
+<h2 style="margin-top:8px">Şərhlər</h2>${ns.length ? ns.map((n) => `<div class="cm">${avatar(per(n.by).pic, nm(v, n.by), 34)}<div><b>${h(nm(v, n.by))}</b> <span class="m">${when(n.at)}</span><p>${h(n.t)}</p></div>${n.by === me || v.owner === me ? `<button class="txt red" data-act="delnote" data-v="${h(n.id)}">Sil</button>` : ''}</div>`).join('') : '<p class="m">Hələ şərh yoxdur.</p>'}</div>
+<form data-act="note" class="say"><label class="hid" for="i-note">Şərh</label><input id="i-note" data-in="note" value="${h(S.note)}" maxlength="300" placeholder="Şərh yazın" autocomplete="off"><button class="btn sm">Göndər</button></form></div>`;
+}
+function sumScr(v) {
+  const c = calc(v), ex = v.items.filter((x) => x.k === 'x' && !x.del), top = v.people.slice().sort((a, b) => c.paid[b.id] - c.paid[a.id])[0], big = ex.slice().sort((a, b) => b.amt - a.amt)[0];
+  const cs = CATS.map(([k, n, col]) => ({ n, col, sum: ex.filter((x) => catOf(x) === k).reduce((a, x) => a + x.amt, 0) })).filter((x) => x.sum).sort((a, b) => b.sum - a.sum);
+  const days = new Set(ex.map((x) => new Date(x.at).toDateString())).size, n = heads(v);
+  const box = (t, a, b) => `<div class="card"><span class="col"><span class="m">${t}</span><b>${a}</b></span><span class="amt">${b}</span></div>`;
+  return `<div class="scr pad"><div class="bar"><button class="back" data-act="tab" data-v="hesab" aria-label="Geri">${BACK}</button><h1>Səfərin yekunu</h1></div>
+<div class="grow"><div class="card" style="background:var(--blue);color:#fff;flex-direction:column;align-items:flex-start;gap:4px;padding:18px"><b style="font-size:20px">${h(v.name)}</b><span class="tot">${money(c.total)}</span><span style="font-size:15px">${n} nəfər · ${days} gün · ${ex.length} xərc</span></div>
+${ex.length ? box('Ən çox xərcləyən', `<span class="who">${avatar(top.pic, top.name, 38)}${h(top.name)}</span>`, money(c.paid[top.id])) + box('Ən böyük xərc', h(big.what), money(big.amt)) + `<h2 style="margin-top:8px">Pul nəyə gedib</h2>` + cs.map((x) => `<div class="per"><div class="row"><b>${x.n}</b><span>${money(x.sum)} · ${Math.round((x.sum / c.total) * 100)}%</span></div><div class="pb" aria-hidden="true"><i style="width:${(x.sum / c.total) * 100}%;background:${x.col}"></i></div></div>`).join('') : '<p class="empty">Hələ xərc yoxdur.</p>'}</div>
+${ex.length ? '<button class="btn" data-act="sharesum">Yekunu WhatsApp-a göndər</button>' : ''}</div>`;
+}
 function viewer(v, id) {
   const l = (S.ph && S.ph.list) || [], i = l.findIndex((p) => p.id === id), p = l[i];
   if (!S.ph || !S.ph.list) return '<div class="scr view"><p class="empty">Yüklənir…</p></div>';
   if (!p) return tripScr(v, 'qalereya');
-  if (!urls[id]) { urls[id] = 'wait'; store.getFull(v.id, id).then((b) => { if (b) urls[id] = { b, u: URL.createObjectURL(b) }; else delete urls[id]; if (b) soft(); }).catch(() => { delete urls[id]; toast('Böyük şəkil açılmadı. İnterneti yoxlayın.'); }); }
-  const f = urls[id] && urls[id].u;
+  const f = full(v.id, id), lk = p.likes || [], mine = lk.includes(S.user.phone);
   return `<div class="scr pad view"><div class="bar"><button class="back" data-act="tab" data-v="qalereya" aria-label="Qalereyaya qayıt">${BACK}</button><h1 style="font-size:17px">${h(nm(v, p.by))}<br><span class="m">${when(p.at)}</span></h1>${p.by === S.user.phone || v.owner === S.user.phone ? `<button class="txt" data-act="delfoto" data-v="${h(id)}">Sil</button>` : ''}</div>
 <div class="pic"><img src="${f || p.th}" alt="${h(nm(v, p.by))} yükləyib"></div>
+<div class="who"><button class="txt heart" data-act="like" data-v="${h(id)}" aria-pressed="${mine}" aria-label="Bəyən">${HEART}<span>${lk.length || 'Bəyən'}</span></button><span class="m">${lk.map((i) => h(nm(v, i))).join(', ')}</span></div>
 <div class="row"><button class="txt" data-act="foto1" data-v="${i > 0 ? h(l[i - 1].id) : ''}" ${i > 0 ? '' : 'disabled'}>Əvvəlki</button><button class="txt" data-act="savefoto" data-v="${h(id)}" ${f ? '' : 'disabled'}>Telefona yüklə</button><button class="txt" data-act="foto1" data-v="${i < l.length - 1 ? h(l[i + 1].id) : ''}" ${i < l.length - 1 ? '' : 'disabled'}>Növbəti</button></div></div>`;
 }
 function profScr() {
@@ -192,7 +221,7 @@ function render() {
     else if (r.tab === 'xerc') {
       if (!S.form || S.form.key !== (r.x || 'yeni')) openForm(v, r.x);
       out = S.form ? formScr(v) : tripScr(v, 'xercler');
-    } else { S.form = null; out = r.tab === 'adamlar' ? peopleScr(v) : r.tab === 'foto' ? viewer(v, r.x) : tripScr(v, r.tab); }
+    } else { S.form = null; out = r.tab === 'adamlar' ? peopleScr(v) : r.tab === 'foto' ? viewer(v, r.x) : r.tab === 'x' ? expScr(v, r.x) : r.tab === 'yekun' ? sumScr(v) : tripScr(v, r.tab); }
   }
   $.innerHTML = out;
   if (render.key === key && sc) { const g = $.querySelector('.grow'); if (g) g.scrollTop = sc; }
@@ -208,11 +237,22 @@ document.addEventListener('pointerup', lift, true); document.addEventListener('p
 const soft = () => { if (down || typing()) dirty = true; else render(); };
 document.addEventListener('focusout', () => setTimeout(() => { if (dirty && !typing()) render(); }, 350));
 
+const CATS = [['yemek', 'Yemək', '#1746C7'], ['yol', 'Yol, yanacaq', '#A8430B'], ['otel', 'Ev, otel', '#0F6B5C'], ['eylence', 'Əyləncə', '#6A3FA0'], ['diger', 'Digər', '#55617A']];
+const WORDS = {
+  yemek: 'yemək ət toyuq balıq manqal kabab restoran kafe çay su çörək market bazar meyvə nahar şam səhər içki pivə qəhvə dondurma şirniyyat ərzaq'.split(' '),
+  yol: 'yanacaq benzin dizel qaz taksi yol avtobus qatar parking parkovka dayanacaq maşın'.split(' '),
+  otel: 'otel hotel ev kirayə villa hostel kottec gecələmə'.split(' '),
+  eylence: 'bilet muzey əyləncə attraksion kanat at kino hamam hovuz'.split(' ')
+};
+const guess = (t) => { const w = String(t).toLocaleLowerCase('az').split(/[^\p{L}]+/u); for (const k in WORDS) if (w.some((x) => WORDS[k].includes(x))) return k; return 'diger'; };
+const catOf = (x) => (CATS.some((c) => c[0] === x.cat) ? x.cat : guess(x.what));
+const notesOf = (v, id) => Object.entries(v.notes || {}).map(([k, n]) => ({ id: k, ...n })).filter((n) => n.x === id).sort((a, b) => a.at - b.at);
 function openForm(v, id) {
   const me = S.user.phone;
-  if (!id || id === 'yeni') { S.form = { key: 'yeni', id: null, amt: '', what: '', by: me, who: v.people.filter((p) => !p.out).map((p) => p.id) }; return; }
+  if (v.closed) { S.form = null; return; }
+  if (!id || id === 'yeni') { S.form = { key: 'yeni', id: null, amt: '', what: '', cat: 'diger', pick: false, chk: '', blob: null, by: me, who: v.people.filter((p) => !p.out).map((p) => p.id) }; return; }
   const x = v.items.find((i) => i.id === id);
-  S.form = x && !x.del && x.author === me ? { key: id, id, amt: String(x.amt / 100).replace('.', ','), what: x.what, by: x.by, who: [...x.who] } : null;
+  S.form = x && !x.del && x.author === me ? { key: id, id, amt: String(x.amt / 100).replace('.', ','), what: x.what, cat: catOf(x), pick: !!x.cat, chk: x.chk || '', blob: null, by: x.by, who: [...x.who] } : null;
 }
 let lookN = 0, lookT;
 function look() {
@@ -228,6 +268,10 @@ const out = (v, id) => { const p = v.people.find((x) => x.id === id); write(stor
 async function files(kind, list) {
   if (kind === 'pic') {
     try { const d = await toData(await shrink(list[0], 160, 14000, true)); if (S.pf) { S.pf.pic = d; render(); } } catch (e) { toast('Alınmadı: ' + e.message); }
+    return;
+  }
+  if (kind === 'chk') {
+    try { const b = await shrink(list[0], 1400, 350000); if (S.form) { S.form.blob = { b, u: URL.createObjectURL(b) }; render(); } } catch (e) { toast('Alınmadı: ' + e.message); }
     return;
   }
   const tid = route().id, me = S.user.phone, all = [...list].slice(0, 30); let bad = 0, n = 0;
@@ -301,10 +345,27 @@ const act = {
     S.newTrip = ''; S.q = ''; go('#/t/' + id + '/adamlar');
   },
   new: () => { S.form = null; go('#/t/' + route().id + '/xerc/yeni'); },
-  edit(d) {
-    const v = cur(), x = v.items.find((i) => i.id === d.v); if (x.del) return toast('Bu xərc silinib.');
-    if (x.author !== S.user.phone) return toast('Bu xərci yalnız yazan adam düzəldə bilər: ' + nm(v, x.author) + '.');
-    S.form = null; go('#/t/' + v.id + '/xerc/' + d.v);
+  edit(d) { S.note = ''; S.chk = ''; go('#/t/' + route().id + '/x/' + d.v); },
+  fix(d) { S.form = null; go('#/t/' + route().id + '/xerc/' + d.v, true); },
+  yekun: () => go('#/t/' + route().id + '/yekun'),
+  chk: (d) => { S.chk = d.v; render(); },
+  cat: (d) => { S.form.cat = d.v; S.form.pick = true; render(); },
+  nochk: () => { S.form.blob = null; S.form.chk = ''; render(); },
+  note() {
+    const t = S.note.trim(), r = route(); if (!t) return;
+    S.note = ''; const i = document.getElementById('i-note'); if (i) i.value = '';
+    write(store.setNote(r.id, store.newId(), { x: r.x, by: S.user.phone, at: Date.now(), t })); dirty = true; if (i) i.blur();
+  },
+  delnote(d) { if (confirm('Şərh silinsin?')) write(store.setNote(route().id, d.v, null)); },
+  like(d) { const p = S.ph.list.find((x) => x.id === d.v); if (p) write(store.likePhoto(route().id, d.v, !(p.likes || []).includes(S.user.phone))); },
+  close() {
+    const v = cur(); if (!confirm(v.closed ? 'Səfər yenidən açılsın?' : 'Səfər bağlansın? Yeni xərc yazmaq olmayacaq, ödənişləri qeyd etmək olacaq.')) return;
+    write(store.setInfo(v.id, { closed: !v.closed })); toast(v.closed ? 'Səfər açıldı.' : 'Səfər bağlandı.');
+  },
+  sharesum() {
+    const v = cur(), c = calc(v), ex = v.items.filter((x) => x.k === 'x' && !x.del), top = v.people.slice().sort((a, b) => c.paid[b.id] - c.paid[a.id])[0], big = ex.slice().sort((a, b) => b.amt - a.amt)[0];
+    wa([v.name + ' səfərinin yekunu', 'Cəmi: ' + money(c.total) + ', ' + heads(v) + ' nəfər', 'Ən çox xərcləyən: ' + top.name + ', ' + money(c.paid[top.id]), 'Ən böyük xərc: ' + big.what + ', ' + money(big.amt), '',
+      ...CATS.map(([k, n]) => [n, ex.filter((x) => catOf(x) === k).reduce((a, x) => a + x.amt, 0)]).filter((x) => x[1]).map((x) => x[0] + ': ' + money(x[1]))].join('\n'));
   },
   by: (d) => { S.form.by = d.v; render(); },
   who: (d) => { const w = S.form.who; S.form.who = w.includes(d.v) ? w.filter((x) => x !== d.v) : [...w, d.v]; render(); },
@@ -314,7 +375,10 @@ const act = {
     if (S.err) return render();
     const old = f.id && v.items.find((i) => i.id === f.id);
     const x = { k: 'x', what: f.what.trim() || 'Xərc', amt, by: f.by, who: f.who, at: old ? old.at : Date.now(), author: S.user.phone };
+    x.cat = f.cat;
     if (old) x.ed = Date.now();
+    if (f.blob) { x.chk = store.newId(); write(store.addCheck(v.id, x.chk, f.blob.b)); } else if (f.chk) x.chk = f.chk;
+    if (old && old.chk && old.chk !== x.chk) write(store.delCheck(v.id, old.chk));
     write(store.setItem(v.id, f.id || store.newId(), x)); go('#/t/' + v.id, true); toast('Yazıldı.');
   },
   del() { if (!confirm('Bu xərc silinsin?')) return; const v = cur(), x = v.items.find((i) => i.id === S.form.id); write(store.setItem(v.id, x.id, { ...strip(x), del: true })); go('#/t/' + v.id, true); },
@@ -338,7 +402,7 @@ const act = {
   async deltrip() {
     const v = cur(); if (!navigator.onLine) return toast('Qrupu silmək üçün internet lazımdır.');
     if (!confirm('“' + v.name + '” qrupu bütün xərcləri və şəkilləri ilə HAMI üçün silinsin? Geri qaytarmaq olmur.')) return;
-    go('#/', true); write(store.deleteTrip(v.id));
+    go('#/', true); write(store.deleteTrip(v.id, v.items.map((x) => x.chk).filter(Boolean)));
   },
   share() {
     const v = cur(), c = calc(v);
@@ -352,6 +416,7 @@ $.addEventListener('input', (e) => {
   const p = e.target.dataset.in; if (!p) return; const [a, b] = p.split('.');
   b ? (S[a][b] = e.target.value) : (S[a] = e.target.value);
   if (p === 'q') { look(); document.getElementById('find').innerHTML = findBox(cur()); }
+  if (p === 'form.what' && !S.form.pick) { S.form.cat = guess(S.form.what); $.querySelectorAll('.cats button').forEach((x) => x.setAttribute('aria-pressed', x.dataset.v === S.form.cat)); }
   if (p === 'form.amt') document.getElementById('split').textContent = splitText(cur());
 });
 $.addEventListener('change', (e) => { const k = e.target.dataset.file; if (k && e.target.files.length) { const l = [...e.target.files]; e.target.blur(); files(k, l); } });

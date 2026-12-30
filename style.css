@@ -80,3 +80,9 @@ h2{font-size:18px;font-weight:700}.lab{font-size:15px;font-weight:600}
 .pin button{position:absolute;right:4px;top:4px;width:44px;height:44px;padding:10px;background:transparent;color:var(--mut)}
 .pin button[aria-pressed=false] .cut{display:none}
 .btn.danger{background:#fff;color:var(--owe);border:1px solid var(--owe);margin-top:8px}
+.file.plain{min-height:48px;border:1px dashed var(--line);border-radius:12px;background:#fff;font-size:16px;color:var(--blue)}
+.cm{display:flex;gap:10px;align-items:flex-start}.cm>div{flex:1;min-width:0;background:#fff;border-radius:12px;padding:8px 12px;overflow-wrap:anywhere}
+.say{display:flex;gap:8px;align-items:center}.say input{flex:1;min-width:0}.say .btn{min-height:52px}
+.hid{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.gal button{position:relative}.lk{position:absolute;right:4px;bottom:4px;display:flex;align-items:center;gap:3px;background:rgba(10,18,34,.75);color:#fff;border-radius:10px;padding:2px 7px;font-size:13px;font-weight:700}.lk svg{width:14px;height:14px;fill:#FF8A9B;stroke:#FF8A9B}
+.heart{display:flex;align-items:center;gap:6px;flex-shrink:0}.heart[aria-pressed=true] svg{fill:#FF8A9B;stroke:#FF8A9B}

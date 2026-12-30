@@ -68,7 +68,12 @@ export async function addPhoto(tid, id, meta, blob) {
 }
 export async function getFull(tid, id) { const s = await getDoc(both(tid, id)[1]); return s.exists() ? new Blob([s.data().img.toUint8Array()], { type: 'image/jpeg' }) : null; }
 export const delPhoto = (tid, id) => { const w = writeBatch(db); both(tid, id).forEach((r) => w.delete(r)); return w.commit(); };
-export async function deleteTrip(tid) {
+export const likePhoto = (tid, id, on) => updateDoc(both(tid, id)[0], { likes: on ? arrayUnion(me) : arrayRemove(me) });
+export const setNote = (tid, id, n) => updateDoc(trip(tid), new FieldPath('notes', id), n || deleteField(), 'last', id);
+export const addCheck = async (tid, id, blob) => setDoc(both(tid, id)[1], { by: me, img: Bytes.fromUint8Array(new Uint8Array(await blob.arrayBuffer())) });
+export const delCheck = (tid, id) => deleteDoc(both(tid, id)[1]);
+export async function deleteTrip(tid, checks = []) {
+  for (const id of checks) await delCheck(tid, id);
   for (;;) {
     const s = await getDocs(query(photos(tid), limit(100)));
     if (s.empty) break;

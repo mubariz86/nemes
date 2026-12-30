@@ -33,3 +33,7 @@ export async function addPhoto(tid, id, meta, blob) { (ph[tid] ||= []).unshift({
 export async function getFull(tid, id) { return full[id] || null; }
 export async function delPhoto(tid, id) { ph[tid] = ph[tid].filter((x) => x.id !== id); tell(tid); }
 export function deleteTrip(tid) { delete d.trips[tid]; save(); return Promise.resolve(); }
+export async function likePhoto(tid, id, on) { ph[tid] = ph[tid].map((x) => (x.id === id ? { ...x, likes: on ? [...(x.likes || []), d.me] : (x.likes || []).filter((y) => y !== d.me) } : x)); tell(tid); }
+export function setNote(tid, id, n) { const t = d.trips[tid]; t.notes ||= {}; if (n) t.notes[id] = n; else delete t.notes[id]; save(); return Promise.resolve(); }
+export async function addCheck(tid, id, blob) { full[id] = blob; }
+export async function delCheck(tid, id) { delete full[id]; }
