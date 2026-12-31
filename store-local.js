@@ -37,3 +37,7 @@ export async function likePhoto(tid, id, on) { ph[tid] = ph[tid].map((x) => (x.i
 export function setNote(tid, id, n) { const t = d.trips[tid]; t.notes ||= {}; if (n) t.notes[id] = n; else delete t.notes[id]; save(); return Promise.resolve(); }
 export async function addCheck(tid, id, blob) { full[id] = blob; }
 export async function delCheck(tid, id) { delete full[id]; }
+export const ping = async () => {};
+export const tripStat = async () => {};
+export const isBoss = async () => false;
+export const loadStats = async () => ({ act: [], tr: [] });

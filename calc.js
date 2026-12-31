@@ -22,17 +22,28 @@ export function view(t) {
   need.forEach((id) => { if (!people.some((p) => p.id === id)) people.push({ id, name: 'Çıxarılmış adam', share: 1, o: 9e15, out: true }); });
   return { ...t, people, items };
 }
+// off: admin bu xərci hesaba almayıb.
+export const live = (x) => x.k === 'x' && !x.del && !x.off;
 export function calc(v) {
   const zero = () => Object.fromEntries(v.people.map((p) => [p.id, 0]));
-  const paid = zero(), owed = zero(), bal = zero(), exp = v.items.filter((x) => x.k === 'x' && !x.del);
-  const tr = v.items.filter((x) => x.k === 't' && !x.del);
+  const paid = zero(), owed = zero(), bal = zero(), exp = v.items.filter(live);
+  const every = v.items.filter((x) => x.k === 't' && !x.del);
+  // Kassaya qoyulan pul (dep) və kassirin dəyişməsi (mv) yalnız təsdiqdən sonra sayılır.
+  const tr = every.filter((x) => (!x.dep && !x.mv) || x.ok);
+  const dep = zero(), own = zero(), put = zero();
   let total = 0;
   exp.forEach((x) => {
-    total += x.amt; paid[x.by] += x.amt;
+    total += x.amt; paid[x.by] += x.amt; if (x.src !== 'k') own[x.by] += x.amt;
     const s = split(x.amt, x.who, v.people);
     for (const id in s) owed[id] += s[id];
   });
   v.people.forEach((p) => { bal[p.id] = paid[p.id] - owed[p.id]; });
+  const spent = exp.filter((x) => x.src === 'k').reduce((a, x) => a + x.amt, 0);
+  tr.forEach((x) => { if (x.dep) dep[x.from] += x.amt; });
+  const got = v.people.reduce((a, p) => a + dep[p.id], 0), left = got - spent;
+  const back = Math.min(Math.max(0, left), tr.filter((x) => x.ok && !x.dep && !x.mv && x.from === v.bank).reduce((a, x) => a + x.amt, 0));
+  v.people.forEach((p) => { put[p.id] = dep[p.id] + own[p.id]; });
+  if (left < 0 && v.bank in put) { put[v.bank] -= left; own[v.bank] -= left; }
   const all = { ...bal };
   tr.forEach((x) => { all[x.from] += x.amt; all[x.to] -= x.amt; if (x.ok) { bal[x.from] += x.amt; bal[x.to] -= x.amt; } });
   const side = (sg) => v.people.map((p) => ({ id: p.id, v: sg * all[p.id] })).filter((p) => p.v > 0).sort((a, b) => b.v - a.v || (a.id < b.id ? -1 : 1));
@@ -45,7 +56,9 @@ export function calc(v) {
     if (!minus[i].v) i++;
     if (!plus[j].v) j++;
   }
-  return { paid, owed, bal, debts, total, waiting: tr.filter((x) => !x.ok), done: tr.filter((x) => x.ok) };
+  const pays = tr.filter((x) => !x.dep && !x.mv), moves = every.filter((x) => x.dep || x.mv);
+  return { paid, owed, bal, debts, total, dep, own, put, waiting: pays.filter((x) => !x.ok), done: pays.filter((x) => x.ok),
+    kassa: { got, spent, left, back, now: left - back, moves, wait: moves.filter((x) => !x.ok) } };
 }
 export function normPhone(s) {
   const raw = String(s).trim(), d = raw.replace(/\D/g, '');

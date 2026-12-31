@@ -1,7 +1,7 @@
 // Yeganə fayl ki, Firebase-i tanıyır. Sabah başqa serverə keçsək, yalnız bu fayl dəyişəcək.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.18.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, reauthenticateWithCredential, EmailAuthProvider, updatePassword } from 'https://www.gstatic.com/firebasejs/12.18.0/firebase-auth.js';
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where, onSnapshot, arrayUnion, arrayRemove, deleteField, FieldPath, getDocs, orderBy, limit, writeBatch, Bytes } from 'https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, query, where, onSnapshot, arrayUnion, arrayRemove, deleteField, FieldPath, getDocs, orderBy, limit, writeBatch, Bytes, increment } from 'https://www.gstatic.com/firebasejs/12.18.0/firebase-firestore.js';
 
 const app = initializeApp(window.NEMES_CONFIG);
 const au = getAuth(app);
@@ -80,4 +80,14 @@ export async function deleteTrip(tid, checks = []) {
     const w = writeBatch(db); s.docs.forEach((d) => both(tid, d.id).forEach((r) => w.delete(r))); await w.commit();
   }
   return deleteDoc(trip(tid));
+}
+// Statistika: yalnız saylar və tarixlər. Ad, nömrə, məbləğ yazılmır.
+export const ping = (v) => setDoc(doc(db, 'act', au.currentUser.uid), { first: Date.parse(au.currentUser.metadata.creationTime) || Date.now(), last: Date.now(), days: increment(1), v }, { merge: true });
+export const tripStat = (tid, o) => setDoc(doc(db, 'tstat', tid), o, { merge: true });
+// Kimin statistikaya baxa biləcəyi kodda yox, Firebase qaydalarında yazılıb.
+export async function isBoss() { try { await getDoc(doc(db, 'boss', 'me')); return true; } catch { return false; } }
+export async function loadStats() {
+  const all = async (n) => (await getDocs(query(collection(db, n), limit(5000)))).docs.map((d) => d.data());
+  const [act, tr] = await Promise.all([all('act'), all('tstat')]);
+  return { act, tr };
 }
